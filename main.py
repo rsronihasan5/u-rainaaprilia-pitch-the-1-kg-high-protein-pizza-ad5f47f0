@@ -33,10 +33,25 @@ def main() -> int:
     if not text.strip():
         print("entry is only whitespace", file=sys.stderr)
         return 1
+    # One paragraph: no embedded newline or carriage return. The gate
+    # counts them as characters, and the pitch is a single tight paragraph;
+    # without this check a stray newline would slip through the gate.
+    if "\n" in text or "\r" in text:
+        print("entry must be a single paragraph", file=sys.stderr)
+        return 1
     data = text.encode("utf-8")
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "wb") as f:
+    # Atomic write with read-back: a failed or partial write is caught
+    # here instead of reaching the grader.
+    tmp_path = OUTPUT_PATH + ".tmp"
+    with open(tmp_path, "wb") as f:
         f.write(data)
+    os.replace(tmp_path, OUTPUT_PATH)
+    with open(OUTPUT_PATH, "rb") as f:
+        written = f.read()
+    if written != data:
+        print("error: read-back mismatch", file=sys.stderr)
+        return 1
     print(f"wrote {len(text)} characters to {OUTPUT_PATH}")
     return 0
 
